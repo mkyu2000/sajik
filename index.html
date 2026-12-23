@@ -1,0 +1,139 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eagon House, SAJIK · 사직동 262-4</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;overflow:hidden;display:grid;place-items:center;height:100dvh;font:13px system-ui,sans-serif;user-select:none;touch-action:manipulation}
+main{position:relative;width:min(100vw,141.415dvh);aspect-ratio:2382/1684;overflow:hidden;container-type:inline-size}
+#view,#view img,.shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+aside{position:absolute;right:0;bottom:0;color:#353535}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{background:transparent;border:none}
+#tab{display:block;border-radius:5px 0 0;background:#ffffffcf;color:#555;font:500 clamp(8px,1cqw,13px) system-ui;width:4.6cqw;min-width:29px;height:min(3cqw,27px);padding:0;opacity:.72;box-shadow:inset 0 0 0 1px #8883}
+.dark #tab{background:#222;color:#eee}
+#tab:hover,#tab:focus{opacity:1}
+section{position:absolute;bottom:calc(100% + 5px);right:5px;background:#fffffff7;padding:14px;border:1px solid #ddd;border-radius:9px;width:min(224px,95vw);box-shadow:0 2px 16px #0002}
+label,nav{display:flex;align-items:center;justify-content:space-between;gap:5px}
+input[type=range]{width:100%;accent-color:#444;margin:12px 0}
+input[type=number]{width:54px;background:#eee;border:0;border-radius:4px;padding:4px;text-align:center}
+nav{border-top:1px solid #ddd;padding-top:10px;font-size:12px}
+nav button{padding:4px}nav button:hover{background:#eee}
+</style>
+<div id="jump" hidden style="position:fixed;bottom:6%;z-index:9;pointer-events:none;background:#202020e6;color:white;padding:9px 18px;border-radius:5px;font-size:18px"></div><main><div id="view"></div><aside><button id="tab" aria-label="전환 시간 설정" aria-expanded="false" title="전환 시간 · 페이지 이동 · 전체 화면">0.3초</button>
+<section hidden><label for="speed">전환 시간<output>0.3초</output></label><input id="speed" type="range" min="0" max="1.5" step=".1" value=".3">
+<nav><button id="prev" aria-label="이전 페이지">‹</button><input id="page" aria-label="페이지 번호" type="number" min="1" max="109" value="1"> / 109<button id="next" aria-label="다음 페이지">›</button><button id="full">전체 화면</button></nav></section></aside></main>
+<script src="slides-a.js"></script><script src="slides-b.js"></script><script>
+const $=s=>document.querySelector(s),view=$('#view'),panel=$('section'),tab=$('#tab'),page=$('#page'),speed=$('#speed');
+const data=slidesA.concat(slidesB);
+const black=n=>[21,28,48,75,106].includes(n),plain=n=>n>=53&&n<=67;
+const cache=new Map();
+function pic(n){
+ if(!cache.has(n)){const im=new Image;im.alt='이건하우스 사직 · '+n;im.src='data:image/webp;base64,'+data[n];cache.set(n,im)}
+ return cache.get(n)
+}
+let current=0,target=0,serial=0,anims=[];
+function animate(el,frames,d,delay=0){
+ const a=el.animate(frames,{duration:d,delay,easing:'ease-in-out',fill:'both'});anims.push(a);return a
+}
+function region(old,[l,t,r,b]){
+ const x=old.cloneNode();x.style.clipPath='inset('+[t/842*100,100-r/1191*100,100-b/842*100,l/1191*100].map(v=>v+'%').join(' ')+')';view.append(x);return x
+}
+// PDF coordinates. Retain the outgoing region until the corresponding new element enters.
+function layers(a,b){
+ const hi=Math.max(a,b),lo=Math.min(a,b),adj=hi-lo===1;
+ let hold=[],blur=null;
+ if(b>=4&&b<=19){
+  hold.push([0,0,1191,133]);
+  if([5,8,10,13,15,18,19].includes(b))blur=[0,138,1191,770];
+ }else if(adj&&lo>=87&&hi<=105){
+  if(![88,90,94,97,100,101,103,104].includes(hi))hold.push([770,172,1191,765]);
+  if(![90,91,92,93,97,100,103].includes(hi))blur=[0,198,746,710];
+ }else if(adj&&lo>=41&&hi<=47){
+  hold.push([732,165,1191,606]);
+  if(hi>=44)hold.push([0,610,1191,778])
+ }else if(adj&&lo>=81&&hi<=83){hold.push([720,208,862,301])}
+ else if(adj&&[29,35,37].includes(lo)){hold.push([602,163,1191,778])}
+ else if(adj){
+  const captions={3:[0,615],22:[0,685],23:[0,711],26:[705,217],50:[665,200],51:[711,182],68:[0,535],71:[0,639],73:[0,620],74:[0,430],76:[0,635],77:[805,218],79:[810,185],80:[723,186],85:[750,185],87:[772,176],107:[0,417]};
+  if(captions[b])hold.push([...captions[b],1191,776]);
+  if([22,23,51,70,72,79,85,87].includes(b))blur=({22:[0,186,1191,672],23:[0,155,1191,703],51:[80,224,683,707],79:[80,213,794,700],85:[0,215,729,710],87:[0,201,744,700]})[b]||[0,168,1191,842]
+ }
+ return {hold,blur}
+}
+let shown=false,pending=false,number="",timer;
+const steps=n=>n>=80&&n<=84;
+function clearNum(){number="";$('#jump').hidden=true;clearTimeout(timer)}
+function move(dir){
+ clearNum();
+ if(steps(target)&&pending===(dir<0))go(target,!pending);
+ else go(target+dir,dir<0&&steps(target-1))
+}
+async function go(n,reveal=false){
+ n=Math.min(109,Math.max(1,n));if(!Number.isInteger(n))return;
+ const id=++serial;target=n;pending=steps(n)&&reveal;const im=pic(steps(n)&&!pending?n+30:n);await im.decode();if(id!==serial)return;
+ const a=current;current=n;page.value=n;
+ const same=a===n;if(same&&shown===pending)return;shown=pending;
+ tab.textContent=[88,103].includes(n)?'0.8초':(+speed.value).toFixed(1)+'초';
+ anims.forEach(x=>x.cancel());anims=[];
+ const old=view.firstElementChild;view.replaceChildren(im);
+ document.body.classList.toggle('dark',black(n));document.body.style.backgroundColor=black(n)?'black':'white';
+ const d=(!a||plain(n))?0:[88,103].includes(n)?800:Math.round(+speed.value*1000);
+ if(d){
+  view.append(old);let last;
+  if([20,52,88,103].includes(n)||same){
+   last=animate(old,[{opacity:1},{opacity:0}],d)
+  }else if(black(a)||black(n)){
+   const cover=document.createElement('div');cover.className='shade';cover.style.background='black';view.append(cover);
+   animate(old,[{opacity:1},{opacity:0}],1,d/2);
+   last=animate(cover,[{opacity:0},{opacity:1},{opacity:0}],d);
+   animate(document.body,[{backgroundColor:black(a)?'black':'white'},{backgroundColor:'black'},{backgroundColor:black(n)?'black':'white'}],d)
+  }else{
+   const {hold,blur}=layers(a,n);
+   last=animate(old,[{opacity:1},{opacity:0}],d);
+   if(blur)animate(region(old,blur),[{opacity:0,filter:'blur(0)'},{opacity:.52,filter:'blur(2.2px)'},{opacity:0,filter:'blur(0)'}],d);
+   hold.forEach((rect,i)=>{last=animate(region(old,rect),[{opacity:1},{opacity:0}],d*(.79-i*.09),d*(.21+i*.09))})
+  }
+  last.onfinish=()=>{if(view.firstChild===im&&anims.includes(last)){view.replaceChildren(im);anims.forEach(x=>x.cancel());anims=[]}}
+ }
+ for(const k of cache.keys())if(k!==n+30&&Math.abs(n-k)>2)cache.delete(k);
+ for(const k of [n+1,n-1,steps(n)?(shown?n+30:n):0,steps(n+1)?n+31:0])if(data[k])pic(k).decode().catch(()=>{})
+}
+function toggle(open){panel.hidden=!open;tab.setAttribute('aria-expanded',open);if(!open)document.activeElement.blur()}
+tab.onclick=()=>toggle(panel.hidden);
+speed.oninput=()=>{$('output').textContent=(+speed.value).toFixed(1)+'초';if(![88,103].includes(current))tab.textContent=$('output').textContent};
+page.onchange=()=>go(+page.value||current);
+$('#next').onclick=()=>move(1);$('#prev').onclick=()=>move(-1);
+function full(){toggle(false);if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()}
+$('#full').onclick=full;
+document.onfullscreenchange=()=>$('#full').textContent=document.fullscreenElement?'화면 복귀':'전체 화면';
+document.onkeydown=e=>{
+ if(e.key==='Escape'){clearNum();toggle(false);return}
+ if(e.target===page&&e.key==='Enter'){go(+page.value||current);toggle(false);return}
+ if(!panel.hidden&&e.target.closest('input,button'))return;
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ const key=e.key;
+ if(/^\d$/.test(key)||number&&key==='Backspace'){
+  e.preventDefault();number=key==='Backspace'?number.slice(0,-1):(number+key).slice(-3);
+  clearTimeout(timer);timer=setTimeout(clearNum,6000);
+  $('#jump').hidden=!number;$('#jump').textContent=number+' / 109  ↵';return
+ }
+ if(number&&key==='Enter'){e.preventDefault();let v=+number;clearNum();if(v>=1&&v<=109)go(v);return}
+ if(e.repeat&&steps(target))return;
+ if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(key))move(1);
+ else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(key))move(-1);
+ else if(key==='Home'||key==='End')go(key==='Home'?1:109);
+ else if(key.toLowerCase()==='f')full();else return;
+ e.preventDefault()
+};
+let wheel=0,total=0;
+document.addEventListener('wheel',e=>{
+ if(e.ctrlKey||!panel.hidden)return;
+ const t=performance.now(),gap=t-wheel;wheel=t;
+ if(gap<150&&total===null)return;
+ if(gap>=150)total=0;
+ total+=e.deltaY*(e.deltaMode?40:1);
+ if(Math.abs(total)>=30){move(Math.sign(total));total=null}
+},{passive:true});
+let start,swiped=false;
+document.onpointerdown=e=>{swiped=false;start=e.target.closest('aside')?null:e.clientX};
+document.onpointerup=e=>{if(start!==null&&Math.abs(e.clientX-start)>45){swiped=true;move(Math.sign(start-e.clientX))}};
+document.onclick=e=>{if(e.target.closest('aside')||swiped)return;if(!panel.hidden){toggle(false);return}move(e.clientX<innerWidth*.15?-1:1)};
+go(1)
+</script></html>
